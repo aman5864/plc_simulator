@@ -1,0 +1,125 @@
+/* ===================================================================
+   PLC Diagnostics Platform – custom styles
+   =================================================================== */
+
+:root {
+  --sidebar-width: 240px;
+  --sidebar-bg: #1e293b;
+  --sidebar-text: #94a3b8;
+  --sidebar-active: #3b82f6;
+  --topbar-height: 56px;
+}
+
+/* ─── Layout ──────────────────────────────────────────────────────── */
+body {
+  background: #f1f5f9;
+  min-height: 100vh;
+}
+
+#sidebar {
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  width: var(--sidebar-width);
+  background: var(--sidebar-bg);
+  z-index: 1030;
+  overflow-y: auto;
+}
+
+#main-content {
+  margin-left: var(--sidebar-width);
+  min-height: 100vh;
+}
+
+.topbar {
+  height: var(--topbar-height);
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.content-body {
+  min-height: calc(100vh - var(--topbar-height));
+}
+
+/* ─── Sidebar ─────────────────────────────────────────────────────── */
+.sidebar-brand {
+  padding: 1.25rem 1rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #f1f5f9;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  white-space: nowrap;
+}
+
+.sidebar .nav-link {
+  color: var(--sidebar-text);
+  padding: .65rem 1.25rem;
+  font-size: .9rem;
+  border-left: 3px solid transparent;
+  transition: all .15s;
+}
+
+.sidebar .nav-link:hover,
+.sidebar .nav-link.active {
+  color: #f1f5f9;
+  background: rgba(255,255,255,.06);
+  border-left-color: var(--sidebar-active);
+}
+
+.sidebar .nav-link i {
+  width: 22px;
+  text-align: center;
+  margin-right: .6rem;
+}
+
+/* ─── KPI Cards ───────────────────────────────────────────────────── */
+.kpi-card {
+  border-radius: .75rem;
+}
+
+.kpi-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: .6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+/* ─── Severity badges ─────────────────────────────────────────────── */
+.severity-info       { background:#0ea5e9; color:#fff; }
+.severity-warning    { background:#f59e0b; color:#fff; }
+.severity-critical   { background:#ef4444; color:#fff; }
+.severity-emergency  { background:#dc2626; color:#fff; }
+.severity-low        { background:#22c55e; color:#fff; }
+.severity-medium     { background:#f59e0b; color:#fff; }
+.severity-high       { background:#ef4444; color:#fff; }
+
+/* ─── Session status badges ───────────────────────────────────────── */
+.session-status-idle    { background:#94a3b8; color:#fff; }
+.session-status-running { background:#22c55e; color:#fff; }
+.session-status-paused  { background:#f59e0b; color:#fff; }
+.session-status-stopped { background:#64748b; color:#fff; }
+.session-status-error   { background:#ef4444; color:#fff; }
+
+/* ─── I/O value cells ─────────────────────────────────────────────── */
+.io-val {
+  font-family: 'Courier New', monospace;
+  font-weight: 700;
+}
+
+/* ─── Card tweaks ─────────────────────────────────────────────────── */
+.card { border-radius: .75rem; }
+.card-header { border-bottom: 1px solid #e2e8f0; }
+
+/* ─── SVG label ───────────────────────────────────────────────────── */
+.svg-label { font-family: system-ui, sans-serif; }
+
+/* ─── Responsive ──────────────────────────────────────────────────── */
+@media (max-width: 992px) {
+  #sidebar { width: 60px; }
+  .sidebar-brand span,
+  .sidebar .nav-link span { display: none; }
+  #main-content { margin-left: 60px; }
+}

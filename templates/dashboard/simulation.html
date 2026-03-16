@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Simulation{% endblock %}
+{% block page_title %}<i class="fas fa-play-circle me-2"></i>Simulation Control{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <!-- Session selector -->
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white"><h6 class="mb-0">Session</h6></div>
+      <div class="card-body">
+        <select id="sim-session" class="form-select mb-2">
+          <option value="">— select session —</option>
+          {% for s in sessions %}
+          <option value="{{ s.id }}">{{ s.name }} ({{ s.get_status_display }})</option>
+          {% endfor %}
+        </select>
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-success btn-sm" onclick="simAction('start')"><i class="fas fa-play me-1"></i>Start</button>
+          <button class="btn btn-warning btn-sm" onclick="simAction('pause')"><i class="fas fa-pause me-1"></i>Pause</button>
+          <button class="btn btn-info btn-sm"    onclick="simAction('resume')"><i class="fas fa-forward me-1"></i>Resume</button>
+          <button class="btn btn-danger btn-sm"  onclick="simAction('stop')"><i class="fas fa-stop me-1"></i>Stop</button>
+          <button class="btn btn-secondary btn-sm" onclick="simAction('reset')"><i class="fas fa-redo me-1"></i>Reset</button>
+        </div>
+        <div id="sim-status-msg" class="mt-2 small"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live KPIs -->
+  <div class="col-md-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white"><h6 class="mb-0">Live Status</h6></div>
+      <div class="card-body">
+        <div class="row text-center g-2">
+          <div class="col"><div class="p-2 rounded bg-light"><div class="small text-muted">Cycle</div><strong id="live-cycle">—</strong></div></div>
+          <div class="col"><div class="p-2 rounded bg-light"><div class="small text-muted">Products</div><strong id="live-products">—</strong></div></div>
+          <div class="col"><div class="p-2 rounded bg-light"><div class="small text-muted">Rejected</div><strong id="live-rejected">—</strong></div></div>
+          <div class="col"><div class="p-2 rounded bg-light"><div class="small text-muted">Speed</div><strong id="live-speed">—</strong></div></div>
+          <div class="col"><div class="p-2 rounded bg-light"><div class="small text-muted">Faults</div><strong id="live-faults">—</strong></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Process Visualization -->
+<div class="row g-3 mb-3">
+  <div class="col-12">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white d-flex justify-content-between">
+        <h6 class="mb-0"><i class="fas fa-industry me-2"></i>Conveyor Inspection Line</h6>
+        <span id="process-status" class="badge bg-secondary">Offline</span>
+      </div>
+      <div class="card-body p-2">
+        <svg id="conveyor-svg" viewBox="0 0 1000 260" class="w-100" style="max-height:280px">
+          <!-- Background -->
+          <rect x="0" y="0" width="1000" height="260" fill="#f8fafc" rx="8"/>
+
+          <!-- Conveyor belt -->
+          <rect x="80" y="110" width="840" height="40" rx="6" fill="#cbd5e1" stroke="#94a3b8" stroke-width="2"/>
+          <rect id="belt-fill" x="80" y="110" width="840" height="40" rx="6" fill="url(#belt-pattern)" opacity="0.5"/>
+
+          <!-- Belt chevron pattern -->
+          <defs>
+            <pattern id="belt-pattern" x="0" y="0" width="30" height="40" patternUnits="userSpaceOnUse">
+              <line x1="0" y1="40" x2="15" y2="0" stroke="#64748b" stroke-width="2" opacity="0.4"/>
+              <line x1="15" y1="40" x2="30" y2="0" stroke="#64748b" stroke-width="2" opacity="0.4"/>
+            </pattern>
+          </defs>
+
+          <!-- Entry label -->
+          <text x="50" y="135" text-anchor="middle" class="svg-label" fill="#475569" font-size="12">ENTRY</text>
+          <polygon points="70,125 80,130 70,135" fill="#475569"/>
+
+          <!-- Exit label -->
+          <text x="955" y="135" text-anchor="middle" class="svg-label" fill="#475569" font-size="12">EXIT</text>
+          <polygon points="930,125 920,130 930,135" fill="#475569"/>
+
+          <!-- Sensor position (at 40% = x 80 + 840*0.4 = 416) -->
+          <line x1="416" y1="90" x2="416" y2="110" stroke="#64748b" stroke-width="2" stroke-dasharray="4"/>
+          <rect x="396" y="68" width="40" height="22" rx="4" fill="#e2e8f0" stroke="#94a3b8"/>
+          <circle id="sensor-led" cx="416" cy="79" r="7" fill="#94a3b8"/>
+          <text x="416" y="62" text-anchor="middle" fill="#475569" font-size="10">SENSOR</text>
+
+          <!-- Reject actuator (at 60% = x 80 + 840*0.6 = 584) -->
+          <line x1="584" y1="150" x2="584" y2="175" stroke="#64748b" stroke-width="2" stroke-dasharray="4"/>
+          <rect x="564" y="175" width="40" height="22" rx="4" fill="#e2e8f0" stroke="#94a3b8"/>
+          <rect id="reject-arm" x="579" y="150" width="10" height="25" rx="2" fill="#94a3b8"/>
+          <text x="584" y="212" text-anchor="middle" fill="#475569" font-size="10">REJECT</text>
+
+          <!-- Motor indicator -->
+          <circle cx="120" cy="190" r="16" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+          <circle id="motor-led" cx="120" cy="190" r="10" fill="#94a3b8"/>
+          <text x="120" y="220" text-anchor="middle" fill="#475569" font-size="10">MOTOR</text>
+
+          <!-- Safety indicator -->
+          <circle cx="200" cy="190" r="16" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+          <circle id="safety-led" cx="200" cy="190" r="10" fill="#22c55e"/>
+          <text x="200" y="220" text-anchor="middle" fill="#475569" font-size="10">SAFETY</text>
+
+          <!-- Fault indicator -->
+          <circle cx="280" cy="190" r="16" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+          <circle id="fault-led" cx="280" cy="190" r="10" fill="#94a3b8"/>
+          <text x="280" y="220" text-anchor="middle" fill="#475569" font-size="10">FAULT</text>
+
+          <!-- Product group (dynamic) -->
+          <g id="products-group"></g>
+        </svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- I/O Table -->
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white"><h6 class="mb-0">PLC I/O State</h6></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <thead class="table-light"><tr><th>Address</th><th>Description</th><th>Value</th></tr></thead>
+          <tbody id="io-table">
+            <tr><td>I0.0</td><td>Product Sensor</td><td id="io-I0.0" class="io-val">—</td></tr>
+            <tr><td>I0.1</td><td>Safety Sensor</td><td id="io-I0.1" class="io-val">—</td></tr>
+            <tr><td>I0.2</td><td>Motor Feedback</td><td id="io-I0.2" class="io-val">—</td></tr>
+            <tr><td>Q0.0</td><td>Motor Enable</td><td id="io-Q0.0" class="io-val">—</td></tr>
+            <tr><td>Q0.1</td><td>Reject Actuator</td><td id="io-Q0.1" class="io-val">—</td></tr>
+            <tr><td>Q0.2</td><td>Warning Light</td><td id="io-Q0.2" class="io-val">—</td></tr>
+            <tr><td>Q0.3</td><td>Fault Light</td><td id="io-Q0.3" class="io-val">—</td></tr>
+            <tr><td>M0.0</td><td>Product Detected</td><td id="io-M0.0" class="io-val">—</td></tr>
+            <tr><td>M0.1</td><td>Reject Command</td><td id="io-M0.1" class="io-val">—</td></tr>
+            <tr><td>M0.2</td><td>System Fault</td><td id="io-M0.2" class="io-val">—</td></tr>
+            <tr><td>M0.3</td><td>System Running</td><td id="io-M0.3" class="io-val">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fault Injection -->
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white"><h6 class="mb-0"><i class="fas fa-bolt me-2"></i>Inject Fault</h6></div>
+      <div class="card-body">
+        <div class="list-group list-group-flush" id="fault-inject-list">
+          {% for sc in scenarios %}
+          <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+            <div>
+              <strong class="small">{{ sc.name }}</strong><br>
+              <span class="text-muted" style="font-size:.75rem">{{ sc.get_fault_type_display }}</span>
+            </div>
+            <div>
+              <button class="btn btn-sm btn-outline-danger"
+                      onclick="injectFault('{{ sc.fault_type }}', {{ sc.parameters|safe }}, {{ sc.id }})">
+                <i class="fas fa-bolt"></i>
+              </button>
+              <button class="btn btn-sm btn-outline-success"
+                      onclick="clearFault('{{ sc.fault_type }}')">
+                <i class="fas fa-check"></i>
+              </button>
+            </div>
+          </div>
+          {% empty %}
+          <p class="text-muted small">No fault scenarios. Run <code>python manage.py seed_data</code> first.</p>
+          {% endfor %}
+        </div>
+        <button class="btn btn-outline-secondary btn-sm mt-2 w-100" onclick="clearAllFaults()">
+          <i class="fas fa-broom me-1"></i>Clear All Faults
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Faults -->
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white"><h6 class="mb-0"><i class="fas fa-fire me-2"></i>Active Faults</h6></div>
+      <div class="card-body">
+        <ul id="active-faults-list" class="list-group list-group-flush">
+          <li class="list-group-item text-muted small">None</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/simulation.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Fault Scenarios{% endblock %}
+{% block page_title %}<i class="fas fa-bolt me-2"></i>Fault Scenarios{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-md-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Predefined Fault Scenarios</h6>
+        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addFaultModal">
+          <i class="fas fa-plus me-1"></i>Add Scenario
+        </button>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover mb-0">
+            <thead class="table-light">
+              <tr><th>Name</th><th>Type</th><th>Severity</th><th>Impact</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              {% for sc in scenarios %}
+              <tr>
+                <td><strong>{{ sc.name }}</strong><br><span class="text-muted small">{{ sc.description|truncatewords:15 }}</span></td>
+                <td><span class="badge bg-secondary">{{ sc.get_fault_type_display }}</span></td>
+                <td><span class="badge severity-{{ sc.severity }}">{{ sc.get_severity_display }}</span></td>
+                <td class="small">{{ sc.impact_description|truncatewords:12 }}</td>
+                <td>
+                  <button class="btn btn-sm btn-outline-danger" onclick="deleteFaultScenario({{ sc.id }})" title="Delete">
+                    <i class="fas fa-trash"></i>
+                  </button>
+                </td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="5" class="text-center py-4 text-muted">
+                No fault scenarios defined. Click "Add Scenario" or run <code>python manage.py seed_data</code>.
+              </td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scenario Description -->
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white"><h6 class="mb-0">Fault Types Reference</h6></div>
+      <div class="card-body small">
+        <dl>
+          <dt><i class="fas fa-satellite-dish text-warning me-1"></i> Sensor Stuck ON</dt>
+          <dd class="text-muted">Sensor permanently reads TRUE — false product detections.</dd>
+          <dt><i class="fas fa-satellite-dish text-secondary me-1"></i> Sensor Stuck OFF</dt>
+          <dd class="text-muted">Sensor permanently reads FALSE — products pass undetected.</dd>
+          <dt><i class="fas fa-clock text-info me-1"></i> Timing Delay</dt>
+          <dd class="text-muted">Delayed sensor signal causes actuator mistiming.</dd>
+          <dt><i class="fas fa-hand-paper text-danger me-1"></i> Actuator Failure</dt>
+          <dd class="text-muted">Reject actuator fails to activate — defects pass through.</dd>
+          <dt><i class="fas fa-unlink text-dark me-1"></i> Communication Loss</dt>
+          <dd class="text-muted">PLC loses I/O module communication — system freeze.</dd>
+          <dt><i class="fas fa-bug text-purple me-1"></i> Logic Error</dt>
+          <dd class="text-muted">Incorrect PLC logic path — wrong system behavior.</dd>
+          <dt><i class="fas fa-shield-alt text-success me-1"></i> Safety Failure</dt>
+          <dd class="text-muted">Safety sensor reports unsafe — emergency stop.</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Fault Modal -->
+<div class="modal fade" id="addFaultModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Add Fault Scenario</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Name</label>
+          <input type="text" id="fault-name" class="form-control" placeholder="e.g. Product Sensor Stuck ON">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Fault Type</label>
+          <select id="fault-type" class="form-select">
+            <option value="sensor_stuck_on">Sensor Stuck ON</option>
+            <option value="sensor_stuck_off">Sensor Stuck OFF</option>
+            <option value="sensor_intermittent">Sensor Intermittent</option>
+            <option value="timing_delay">Timing Delay</option>
+            <option value="actuator_failure">Actuator Failure</option>
+            <option value="communication_loss">Communication Loss</option>
+            <option value="logic_error">Logic Error</option>
+            <option value="safety_failure">Safety Sensor Failure</option>
+            <option value="motor_fault">Motor Fault</option>
+            <option value="speed_deviation">Speed Deviation</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Severity</label>
+          <select id="fault-severity" class="form-select">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+            <option value="critical">Critical</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Description</label>
+          <textarea id="fault-desc" class="form-control" rows="2"></textarea>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Impact</label>
+          <textarea id="fault-impact" class="form-control" rows="2"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" onclick="addFaultScenario()">Add</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function addFaultScenario() {
+  const name = document.getElementById('fault-name').value.trim();
+  if (!name) { alert('Name required'); return; }
+  fetch('/api/simulator/fault-scenarios/', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken')},
+    body: JSON.stringify({
+      name, fault_type: document.getElementById('fault-type').value,
+      severity: document.getElementById('fault-severity').value,
+      description: document.getElementById('fault-desc').value,
+      impact_description: document.getElementById('fault-impact').value,
+      parameters: {},
+    })
+  }).then(r => { if(r.ok) location.reload(); else alert('Error'); });
+}
+function deleteFaultScenario(id) {
+  if (!confirm('Delete this scenario?')) return;
+  fetch('/api/simulator/fault-scenarios/'+id+'/', {
+    method: 'DELETE', headers: {'X-CSRFToken':getCookie('csrftoken')}
+  }).then(() => location.reload());
+}
+</script>
+{% endblock %}

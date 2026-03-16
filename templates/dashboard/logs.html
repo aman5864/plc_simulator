@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Event Logs{% endblock %}
+{% block page_title %}<i class="fas fa-list-alt me-2"></i>Fault Event Logs{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small">Session</label>
+        <select name="session_id" class="form-select form-select-sm">
+          <option value="">All Sessions</option>
+          {% for s in sessions %}
+          <option value="{{ s.id }}" {% if current_session == s.id|stringformat:"d" %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Severity</label>
+        <select name="severity" class="form-select form-select-sm">
+          <option value="">All</option>
+          <option value="info" {% if current_severity == "info" %}selected{% endif %}>Info</option>
+          <option value="warning" {% if current_severity == "warning" %}selected{% endif %}>Warning</option>
+          <option value="critical" {% if current_severity == "critical" %}selected{% endif %}>Critical</option>
+          <option value="emergency" {% if current_severity == "emergency" %}selected{% endif %}>Emergency</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-primary btn-sm w-100"><i class="fas fa-filter me-1"></i>Filter</button>
+      </div>
+      <div class="col-md-2">
+        <a href="/api/diagnostics/export-csv/{% if current_session %}?session_id={{ current_session }}{% endif %}"
+           class="btn btn-outline-success btn-sm w-100"><i class="fas fa-download me-1"></i>Export CSV</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Logs Table -->
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover table-sm mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>ID</th><th>Timestamp</th><th>Session</th><th>Cycle</th>
+            <th>Fault Type</th><th>Severity</th><th>Description</th><th>Resolved</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in events %}
+          <tr>
+            <td>{{ e.id }}</td>
+            <td class="small">{{ e.timestamp|date:"Y-m-d H:i:s" }}</td>
+            <td>{{ e.session_id }}</td>
+            <td>{{ e.cycle_number }}</td>
+            <td>{{ e.fault_type }}</td>
+            <td><span class="badge severity-{{ e.severity }}">{{ e.get_severity_display }}</span></td>
+            <td class="small">{{ e.description|truncatewords:20 }}</td>
+            <td>
+              {% if e.resolved %}
+                <span class="badge bg-success">Yes</span>
+              {% else %}
+                <span class="badge bg-warning text-dark">No</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" class="text-center py-4 text-muted">No fault events recorded.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Diagnostics{% endblock %}
+{% block page_title %}<i class="fas fa-stethoscope me-2"></i>Diagnostics{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <!-- Diagnostic Rules -->
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white"><h6 class="mb-0">Diagnostic Rules</h6></div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover mb-0">
+            <thead class="table-light">
+              <tr><th>Code</th><th>Name</th><th>Type</th><th>Severity</th><th>Enabled</th></tr>
+            </thead>
+            <tbody>
+              {% for r in rules %}
+              <tr>
+                <td><code>{{ r.rule_code }}</code></td>
+                <td>{{ r.name }}<br><span class="text-muted small">{{ r.description|truncatewords:12 }}</span></td>
+                <td><span class="badge bg-secondary">{{ r.get_rule_type_display }}</span></td>
+                <td><span class="badge severity-{{ r.severity }}">{{ r.get_severity_display }}</span></td>
+                <td>
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox"
+                           {% if r.is_enabled %}checked{% endif %}
+                           onchange="toggleRule({{ r.id }})">
+                  </div>
+                </td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="5" class="text-center py-4 text-muted">
+                No diagnostic rules defined. Run <code>python manage.py seed_data</code> to create defaults.
+              </td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alarms -->
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h6 class="mb-0"><i class="fas fa-bell me-2"></i>Alarms</h6>
+        <button class="btn btn-sm btn-outline-success" onclick="ackAllAlarms()">
+          <i class="fas fa-check-double me-1"></i>Ack All
+        </button>
+      </div>
+      <div class="card-body p-0">
+        <div style="max-height:500px;overflow-y:auto">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light"><tr><th>Time</th><th>Message</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {% for a in alarms %}
+              <tr class="{% if a.is_active and not a.acknowledged %}table-warning{% endif %}">
+                <td class="small">{{ a.created_at|date:"H:i:s" }}</td>
+                <td class="small">{{ a.message|truncatewords:15 }}</td>
+                <td>
+                  {% if a.acknowledged %}<span class="badge bg-success">ACK</span>
+                  {% elif a.is_active %}<span class="badge bg-danger">Active</span>
+                  {% else %}<span class="badge bg-secondary">Cleared</span>{% endif %}
+                </td>
+                <td>
+                  {% if not a.acknowledged %}
+                  <button class="btn btn-sm btn-outline-success py-0" onclick="ackAlarm({{ a.id }})">
+                    <i class="fas fa-check"></i>
+                  </button>
+                  {% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="text-center py-3 text-muted">No alarms.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleRule(id) {
+  fetch('/api/diagnostics/rules/'+id+'/toggle/', {
+    method:'POST', headers:{'X-CSRFToken':getCookie('csrftoken')}
+  });
+}
+function ackAlarm(id) {
+  fetch('/api/diagnostics/alarms/'+id+'/acknowledge/', {
+    method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken')},
+    body: JSON.stringify({acknowledged_by:'operator'})
+  }).then(() => location.reload());
+}
+function ackAllAlarms() {
+  fetch('/api/diagnostics/alarms/acknowledge-all/', {
+    method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken')},
+    body: JSON.stringify({acknowledged_by:'operator'})
+  }).then(() => location.reload());
+}
+</script>
+{% endblock %}
